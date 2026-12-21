@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Время побеждать монстров</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Nunito', system-ui, sans-serif;
+      background: #0f172a;
+      color: #fff;
+    }
+    .game-panel {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
+      border: 3px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255,255,255,0.16);
+    }
+    .gold-btn {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #451a03;
+      border: 2px solid #fef08a;
+      box-shadow: 0 5px 0 #b45309, 0 8px 20px rgba(245, 158, 11, 0.45);
+      transition: transform 0.08s ease;
+    }
+    .gold-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b45309; }
+    .green-btn {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #052e16;
+      border: 2px solid #bbf7d0;
+      box-shadow: 0 5px 0 #15803d, 0 8px 20px rgba(34, 197, 94, 0.4);
+      transition: transform 0.08s ease;
+    }
+    .green-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #15803d; }
+    .pulse-play {
+      animation: pulsePlay 1.8s ease-in-out infinite;
+    }
+    @keyframes pulsePlay {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.045); }
+    }
+    .tab-fade {
+      animation: tabIn 0.18s ease-out;
+    }
+    @keyframes tabIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .nav-btn {
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .nav-btn.active {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 2px solid #93c5fd;
+      transform: translateY(-4px);
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.5);
+    }
+    /* Анимация прокрутки рулетки сундуков */
+    .chest-track {
+      display: flex;
+      gap: 10px;
+      will-change: transform;
+    }
+    .chest-slot {
+      min-width: 82px;
+      width: 82px;
+      height: 96px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+      border: 3px solid #64748b;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.18);
+    }
+    .chest-slot.rarity-common { border-color: #94a3b8; background: linear-gradient(180deg, #334155 0%, #0f172a 100%); }
+    .chest-slot.rarity-rare { border-color: #38bdf8; background: linear-gradient(180deg, #0369a1 0%, #0f172a 100%); }
+    .chest-slot.rarity-epic { border-color: #c084fc; background: linear-gradient(180deg, #7e22ce 0%, #1e1b4b 100%); }
+    .chest-slot.rarity-ssr { border-color: #facc15; background: linear-gradient(180deg, #ca8a04 0%, #451a03 100%); box-shadow: 0 0 18px rgba(250,204,21,0.55); }
+    .chest-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    @keyframes heroIdleFloat {
+      0%, 100% { transform: translateY(0px) scale(1, 1); }
+      50% { transform: translateY(-7px) scale(1.02, 0.98); }
+    }
+    .hero-float {
+      animation: heroIdleFloat 2.4s ease-in-out infinite;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #menuBgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body class="w-full h-full overflow-hidden">
+
+  <!-- Живой 2.5D-пейзаж для главного меню -->
+  <canvas id="menuBgCanvas"></canvas>
+
+  <!-- Игровой холст -->
+  <canvas id="gameCanvas" class="hidden fixed inset-0 z-10"></canvas>
+
+  <!-- Тост-уведомления -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2 rounded-2xl bg-slate-900/95 border-2 border-amber-300 text-amber-200 font-black text-sm shadow-xl whitespace-nowrap"></div>
+
+  <!-- ========== ГЛАВНОЕ МЕНЮ (5 ВКЛАДОК) ========== -->
+  <div id="menuUI" class="fixed inset-0 z-20 flex flex-col justify-between">
+    <!-- Верхняя панель ресурсов -->
+    <div class="flex items-center justify-between gap-2 p-3 bg-gradient-to-b from-slate-950/80 to-transparent">
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/85 border-2 border-amber-300/60 text-sm font-black shadow">
+          <img src="монеты.png" alt="" class="w-4 h-4 object-contain" onerror="this.outerHTML='<span>🪙</span>'" /><span id="uiGold">0</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/85 border-2 border-fuchsia-400/60 text-sm font-black shadow">
+          <span>💎</span><span id="uiGems">0</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/85 border-2 border-emerald-400/60 text-sm font-black shadow">
+          <span>⚡</span><span id="uiEnergy">30/30</span>
+        </div>
+      </div>
+      <button id="langBtn" onclick="toggleLang()" class="px-3 py-1 rounded-full bg-slate-900/90 border-2 border-sky-300/70 text-xs font-black cursor-pointer hover:bg-slate-800 shadow">
+        🇷🇺 RU
+      </button>
+    </div>
+
+    <!-- Центральный контент вкладок -->
+    <div class="flex-1 overflow-y-auto px-3 pb-3 flex flex-col items-center">
+
+      <!-- ВКЛАДКА: БОЙ -->
+      <div id="tab-fight" class="tab-fade w-full max-w-md flex flex-col items-center justify-between flex-1 py-2 gap-3">
+        <div class="text-center mt-1">
+          <h1 id="gameTitle" class="text-2xl sm:text-3xl font-black text-yellow-200 drop-shadow-[0_4px_0_rgba(0,0,0,0.65)] tracking-tight">Время побеждать монстров</h1>
+          <div class="inline-flex items-center gap-1.5 mt-2">
+            <button onclick="changeBiome(-1)" class="w-7 h-7 rounded-full bg-slate-900/85 border border-emerald-300/60 text-xs font-black text-emerald-200 cursor-pointer hover:bg-slate-800">◀</button>
+            <div id="chapterBadge" class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900/80 border-2 border-emerald-300/60 text-sm font-black text-emerald-200 shadow">
+              🌼 1. Цветочный Луг
+            </div>
+            <button onclick="changeBiome(1)" class="w-7 h-7 rounded-full bg-slate-900/85 border border-emerald-300/60 text-xs font-black text-emerald-200 cursor-pointer hover:bg-slate-800">▶</button>
+          </div>
+        </div>
+
+        <!-- Пьедестал героя -->
+        <div class="relative flex flex-col items-center justify-center my-2">
+          <div class="flex items-center gap-3">
+            <button onclick="cycleHero(-1)" class="w-10 h-10 rounded-full bg-slate-900/85 border-2 border-amber-300/60 text-base font-black text-amber-200 cursor-pointer hover:bg-slate-800 shadow-lg active:scale-95 transition">◀</button>
+            <div class="w-40 h-40 rounded-full bg-gradient-to-b from-amber-300/25 to-emerald-400/15 border-2 border-amber-200/40 flex items-center justify-center shadow-[0_0_40px_rgba(250,204,21,0.28)] overflow-hidden">
+              <img id="menuHeroPreviewImg" src="герой маг.png" alt="Герой" class="w-32 h-32 object-contain hero-float drop-shadow-[0_10px_8px_rgba(0,0,0,0.5)]" onerror="this.style.display='none'; document.getElementById('menuHeroPreviewFallback').style.display='block';" />
+              <div id="menuHeroPreviewFallback" class="hidden text-7xl drop-shadow-[0_10px_8px_rgba(0,0,0,0.5)]">🧙‍♀️</div>
+            </div>
+            <button onclick="cycleHero(1)" class="w-10 h-10 rounded-full bg-slate-900/85 border-2 border-amber-300/60 text-base font-black text-amber-200 cursor-pointer hover:bg-slate-800 shadow-lg active:scale-95 transition">▶</button>
+          </div>
+          <div class="w-32 h-5 -mt-3 rounded-full bg-slate-950/55 blur-[2px]"></div>
+          <div id="menuHeroName" class="mt-1 px-3 py-0.5 rounded-full bg-slate-900/85 border border-white/25 text-xs font-black text-sky-200">Аркан-Маг</div>
+        </div>
+
+        <!-- Кнопка старт -->
+        <div class="w-full flex flex-col items-center gap-2.5">
+          <button id="playBtn" onclick="startGame()" class="gold-btn pulse-play w-full max-w-xs py-4 rounded-2xl text-2xl font-black tracking-wide cursor-pointer">
+            ⚔️ ИГРАТЬ
+          </button>
+          <div class="flex gap-2 w-full max-w-xs">
+            <button onclick="openWheelModal()" class="flex-1 py-2 rounded-xl bg-fuchsia-600/90 border-2 border-fuchsia-300/70 text-xs font-black shadow cursor-pointer flex items-center justify-center gap-1">
+              <span>🎡</span><span id="fightWheelLabel">Рулетка</span>
+            </button>
+            <button onclick="claimAfk()" class="flex-1 py-2 rounded-xl bg-sky-600/90 border-2 border-sky-300/70 text-xs font-black shadow cursor-pointer flex items-center justify-center gap-1">
+              <span>⏳</span><span id="afkBtnLabel">AFK Бонус</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА: МАГАЗИН -->
+      <div id="tab-shop" class="tab-fade hidden flex-col w-full max-w-md gap-3 py-2">
+        <h2 id="shopTitle" class="text-xl font-black text-yellow-200 text-center">🛒 Магазин и Сундуки</h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="game-panel rounded-2xl p-3 flex flex-col items-center gap-2 text-center">
+            <img src="сундуки в меню.png" alt="Сундук" class="w-16 h-16 object-contain hero-float" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" /><div class="hidden text-4xl">🧰</div>
+            <div id="normalChestTitle" class="font-black text-sm">Обычный Сундук</div>
+            <div id="normalChestDesc" class="text-[11px] text-slate-300">Обычное — SSR</div>
+            <button onclick="openLootChest('normal')" class="green-btn w-full py-2 rounded-xl font-black text-xs cursor-pointer">💎 20</button>
+          </div>
+          <div class="game-panel rounded-2xl p-3 flex flex-col items-center gap-2 text-center border-fuchsia-400/50">
+            <img src="сундуки в меню.png" alt="Эпический сундук" class="w-16 h-16 object-contain hero-float drop-shadow-[0_0_12px_rgba(250,204,21,0.55)]" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" /><div class="hidden text-4xl">👑</div>
+            <div id="epicChestTitle" class="font-black text-sm text-amber-200">Эпический Сундук</div>
+            <div id="epicChestDesc" class="text-[11px] text-fuchsia-200">Высокий шанс SSR!</div>
+            <button onclick="openLootChest('epic')" class="gold-btn w-full py-2 rounded-xl font-black text-xs cursor-pointer">💎 60</button>
+          </div>
+        </div>
+
+        <div class="game-panel rounded-2xl p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <img src="монеты.png" alt="" class="w-10 h-10 object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" /><span class="hidden text-3xl">💰</span>
+            <div>
+              <div id="goldPackTitle" class="font-black text-sm">+500 Монет</div>
+              <div id="goldPackDesc" class="text-[11px] text-slate-300">Обмен кристаллов</div>
+            </div>
+          </div>
+          <button onclick="buyGoldPack()" class="gold-btn px-4 py-2 rounded-xl font-black text-xs cursor-pointer">💎 15</button>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА: ЭКИПИРОВКА -->
+      <div id="tab-equip" class="tab-fade hidden flex-col w-full max-w-md gap-3 py-2">
+        <h2 id="equipTitle" class="text-xl font-black text-yellow-200 text-center">🧙 Герои и Снаряжение</h2>
+        <div id="heroSelectGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        <div class="game-panel rounded-2xl p-3">
+          <div id="inventoryHeader" class="text-xs font-black text-slate-300 mb-2">Снаряжение (нажми, чтобы надеть)</div>
+          <div id="inventoryGrid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА: ТАЛАНТЫ -->
+      <div id="tab-talents" class="tab-fade hidden flex-col w-full max-w-md gap-3 py-2">
+        <h2 id="talentsTitle" class="text-xl font-black text-yellow-200 text-center">📘 Дерево Талантов</h2>
+        <div id="talentsList" class="flex flex-col gap-2.5"></div>
+      </div>
+
+      <!-- ВКЛАДКА: БОНУСЫ -->
+      <div id="tab-bonus" class="tab-fade hidden flex-col w-full max-w-md gap-3 py-2">
+        <h2 id="bonusTitle" class="text-xl font-black text-yellow-200 text-center">🎁 Ежедневные Бонусы</h2>
+        <div class="game-panel rounded-2xl p-4 flex flex-col items-center gap-3 text-center">
+          <img src="рулетка.png" alt="Рулетка" class="w-20 h-20 object-contain hero-float" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" /><div class="hidden text-5xl">🎡</div>
+          <div id="wheelCardTitle" class="font-black text-lg text-amber-200">Колесо Удачи</div>
+          <div id="wheelCardDesc" class="text-xs text-slate-300">Бесплатная прокрутка раз в 12 часов!</div>
+          <button id="bonusWheelBtn" onclick="openWheelModal()" class="gold-btn w-full py-3 rounded-xl font-black text-sm cursor-pointer">Крутить!</button>
+        </div>
+        <div class="game-panel rounded-2xl p-4 flex flex-col items-center gap-2 text-center">
+          <div class="text-4xl">⏳</div>
+          <div id="afkCardTitle" class="font-black text-base text-sky-200">AFK Награда</div>
+          <button onclick="claimAfk()" class="green-btn w-full py-2.5 rounded-xl font-black text-sm cursor-pointer">Забрать</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Нижняя панель навигации (5 вкладок) -->
+    <div class="grid grid-cols-5 gap-1.5 p-2 bg-slate-950/90 border-t-2 border-white/15">
+      <button onclick="switchTab('shop')" id="nav-shop" class="nav-btn py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black cursor-pointer">
+        <span class="text-xl">🛒</span><span id="navLblShop">Магазин</span>
+      </button>
+      <button onclick="switchTab('equip')" id="nav-equip" class="nav-btn py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black cursor-pointer">
+        <span class="text-xl">🧙</span><span id="navLblEquip">Герой</span>
+      </button>
+      <button onclick="switchTab('fight')" id="nav-fight" class="nav-btn active py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black cursor-pointer">
+        <span class="text-xl">⚔️</span><span id="navLblFight">Бой</span>
+      </button>
+      <button onclick="switchTab('talents')" id="nav-talents" class="nav-btn py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black cursor-pointer">
+        <span class="text-xl">📘</span><span id="navLblTalents">Таланты</span>
+      </button>
+      <button onclick="switchTab('bonus')" id="nav-bonus" class="nav-btn py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black cursor-pointer">
+        <span class="text-xl">🎁</span><span id="navLblBonus">Бонусы</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== БОЕВОЙ HUD ========== -->
+  <div id="hudUI" class="fixed inset-0 z-20 hidden pointer-events-none flex-col justify-between p-2.5">
+    <div>
+      <!-- Полоса опыта -->
+      <div class="w-full h-5 rounded-full bg-slate-950/85 border-2 border-sky-300/60 overflow-hidden relative shadow">
+        <div id="hudXpBar" class="h-full bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-300 transition-all duration-150" style="width:0%"></div>
+        <div id="hudLvlText" class="absolute inset-0 flex items-center justify-center text-[11px] font-black text-white drop-shadow">LVL 1</div>
+      </div>
+
+      <!-- Верхняя строка -->
+      <div class="flex items-center justify-between mt-2">
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/80 border border-white/20 text-xs font-black"><img src="монеты.png" alt="" class="w-3.5 h-3.5 object-contain" onerror="this.outerHTML='🪙'" /> <span id="hudGold">0</span></div>
+          <div class="px-2.5 py-1 rounded-full bg-slate-950/80 border border-white/20 text-xs font-black">💀 <span id="hudKills">0</span></div>
+        </div>
+        <div id="hudTimer" class="px-3 py-1 rounded-full bg-slate-950/85 border border-amber-300/50 text-xs font-black text-amber-200">00:00</div>
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <button id="autoAtkBtn" onclick="toggleAutoAtk()" class="px-2.5 py-1 rounded-full bg-emerald-600/90 border border-emerald-300/70 text-[11px] font-black cursor-pointer">Авто: ВКЛ</button>
+          <button onclick="togglePause()" class="w-8 h-8 rounded-full bg-slate-950/85 border border-white/30 text-xs font-black cursor-pointer">⏸</button>
+        </div>
+      </div>
+
+      <!-- HP босса -->
+      <div id="bossBarWrap" class="hidden mt-2 w-full max-w-xs mx-auto">
+        <div class="text-[11px] font-black text-rose-300 text-center drop-shadow">🐉 БОСС-ДРАКОН</div>
+        <div class="w-full h-3.5 rounded-full bg-slate-950/90 border-2 border-rose-400 overflow-hidden">
+          <div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-600 to-amber-400" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Низ экрана: шкала волны -->
+    <div class="w-full max-w-sm mx-auto mb-1">
+      <div class="w-full h-3 rounded-full bg-slate-950/80 border border-white/25 overflow-hidden">
+        <div id="waveProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-[10px] font-black text-slate-200 px-1 mt-0.5 drop-shadow">
+        <span>0%</span><span>💀</span><span>💀</span><span>🐉 BOSS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Плавающий джойстик -->
+  <div id="joyBase" class="hidden fixed z-25 w-28 h-28 rounded-full border-2 border-white/40 bg-slate-900/35 pointer-events-none" style="transform:translate(-50%,-50%)">
+    <div id="joyKnob" class="absolute left-1/2 top-1/2 w-12 h-12 rounded-full bg-sky-400/80 border-2 border-white shadow-lg" style="transform:translate(-50%,-50%)"></div>
+  </div>
+
+  <!-- ========== МОДАЛКА ВЫБОРА НАВЫКА ========== -->
+  <div id="skillModal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 bg-slate-950/80 backdrop-blur-sm">
+    <div class="game-panel rounded-3xl p-4 w-full max-w-md flex flex-col items-center gap-3">
+      <h2 id="skillModalTitle" class="text-xl font-black text-yellow-200">⚡ Выбери навык!</h2>
+      <div id="skillCards" class="grid grid-cols-1 gap-2.5 w-full"></div>
+    </div>
+  </div>
+
+  <!-- ========== МОДАЛКА КОЛЕСА УДАЧИ ========== -->
+  <div id="wheelModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-slate-950/85 backdrop-blur-sm">
+    <div class="game-panel rounded-3xl p-4 w-full max-w-xs flex flex-col items-center gap-3 text-center">
+      <h2 id="wheelModalTitle" class="text-xl font-black text-yellow-200">🎡 Колесо Удачи</h2>
+      <div class="relative w-44 h-44 flex items-center justify-center">
+        <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-10 text-amber-300 text-2xl">▼</div>
+        <div id="wheelSpinner" class="w-40 h-40 rounded-full flex items-center justify-center overflow-hidden shadow-[0_0_25px_rgba(250,204,21,0.4)]">
+          <img src="рулетка.png" alt="Рулетка" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" /><div class="hidden w-full h-full items-center justify-center text-5xl" style="background:conic-gradient(#f59e0b 0 60deg, #8b5cf6 60deg 120deg, #10b981 120deg 180deg, #ec4899 180deg 240deg, #3b82f6 240deg 300deg, #eab308 300deg 360deg);">⭐</div>
+        </div>
+      </div>
+      <div id="wheelCooldownText" class="text-xs font-black text-amber-200"></div>
+      <button id="spinWheelBtn" onclick="spinWheel()" class="gold-btn w-full py-2.5 rounded-xl font-black text-sm cursor-pointer">Крутить!</button>
+      <button onclick="closeWheelModal()" class="bg-slate-900/80 border border-white/25 px-5 py-1.5 rounded-xl text-xs font-bold cursor-pointer">OK</button>
+    </div>
+  </div>
+
+  <!-- ========== МОДАЛКА ОТКРЫТИЯ СУНДУКА С РУЛЕТКОЙ ========== -->
+  <div id="chestModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-slate-950/85 backdrop-blur-sm">
+    <div class="game-panel rounded-3xl p-4 w-full max-w-sm flex flex-col items-center gap-3">
+      <h2 class="text-xl font-black text-yellow-200" id="chestModalTitle">📦 Открытие сундука</h2>
+
+      <div class="relative w-full h-[118px] bg-slate-950/90 rounded-2xl border-2 border-amber-300/70 overflow-hidden flex items-center px-2 shadow-inner">
+        <div class="absolute left-1/2 top-0 bottom-0 w-1 bg-amber-300/90 -translate-x-1/2 z-10 shadow-[0_0_12px_#fde047]"></div>
+        <div class="absolute left-1/2 top-0 -translate-x-1/2 z-10 text-amber-300 text-lg leading-none">▼</div>
+        <div class="absolute left-1/2 bottom-0 -translate-x-1/2 z-10 text-amber-300 text-lg leading-none">▲</div>
+        <div id="chestTrack" class="chest-track"></div>
+      </div>
+
+      <div id="chestResultBox" class="hidden flex-col items-center gap-1.5 text-center chest-pop">
+        <div id="chestResultRarity" class="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-900 border border-white/25"></div>
+        <div id="chestResultIcon" class="text-5xl drop-shadow"></div>
+        <div id="chestResultName" class="text-lg font-black text-white"></div>
+        <div id="chestResultStat" class="text-sm font-black text-lime-300"></div>
+      </div>
+
+      <div id="chestActionBtns" class="hidden gap-2 w-full">
+        <button id="chestEquipBtn" onclick="equipLastChestItem()" class="gold-btn flex-1 py-2.5 rounded-xl font-black text-sm cursor-pointer">Экипировать</button>
+        <button onclick="closeChestModal()" class="bg-slate-900/80 border border-white/30 px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== МОДАЛКА ПАУЗЫ / GAME OVER ========== -->
+  <div id="pauseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-slate-950/80 backdrop-blur-sm">
+    <div class="game-panel rounded-3xl p-5 w-full max-w-xs flex flex-col items-center gap-3 text-center">
+      <h2 id="pauseTitle" class="text-2xl font-black text-yellow-200">Пауза</h2>
+      <div id="pauseStats" class="text-sm font-bold text-slate-200"></div>
+      <button id="resumeBtn" onclick="togglePause()" class="green-btn w-full py-2.5 rounded-xl font-black cursor-pointer">Продолжить</button>
+      <button onclick="returnToMenu()" class="bg-slate-800 border border-white/25 w-full py-2.5 rounded-xl font-black cursor-pointer" id="toMenuBtn">В меню</button>
+    </div>
+  </div>
+
+  <script>
+    // ========= СОХРАНЕНИЯ И ЯЗЫК =========
+    const WHEEL_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+    const Save = {
+      lang: 'ru',
+      gold: 350,
+      gems: 120,
+      energy: 30,
+      hero: 'mage',
+      biome: 0,
+      lastWheelSpin: 0,
+      talents: { atk: 0, hp: 0, spd: 0, mag: 0 },
+      items: []
+    };
+    try {
+      const raw = localStorage.getItem('void_adv_save');
+      if (raw) Object.assign(Save, JSON.parse(raw));
+    } catch (e) {}
+
+    function saveGame() {
+      try { localStorage.setItem('void_adv_save', JSON.stringify(Save)); } catch (e) {}
+    }
+
+    function tr(ru, en) { return Save.lang === 'en' ? en : ru; }
+
+    function toggleLang() {
+      Save.lang = Save.lang === 'ru' ? 'en' : 'ru';
+      saveGame();
+      applyLanguage();
+      updateMenuUI();
+      if (document.getElementById('tab-equip').classList.contains('flex')) renderEquip();
+      if (document.getElementById('tab-talents').classList.contains('flex')) renderTalents();
+    }
+
+    function applyLanguage() {
+      document.title = tr('Время побеждать монстров', 'Time to Defeat Monsters');
+      document.getElementById('gameTitle').textContent = tr('Время побеждать монстров', 'Time to Defeat Monsters');
+      document.getElementById('langBtn').textContent = Save.lang === 'ru' ? '🇷🇺 RU' : '🇬🇧 EN';
+      updateBiomeBadge();
+      document.getElementById('playBtn').textContent = tr('⚔️ ИГРАТЬ', '⚔️ FIGHT');
+      document.getElementById('fightWheelLabel').textContent = tr('Рулетка', 'Wheel');
+      document.getElementById('afkBtnLabel').textContent = tr('AFK Бонус', 'AFK Bonus');
+      document.getElementById('shopTitle').textContent = tr('🛒 Магазин и Сундуки', '🛒 Shop & Chests');
+      document.getElementById('normalChestTitle').textContent = tr('Обычный Сундук', 'Normal Chest');
+      document.getElementById('normalChestDesc').textContent = tr('Обычное — SSR', 'Common — SSR');
+      document.getElementById('epicChestTitle').textContent = tr('Эпический Сундук', 'Epic Chest');
+      document.getElementById('epicChestDesc').textContent = tr('Высокий шанс SSR!', 'High SSR chance!');
+      document.getElementById('goldPackTitle').textContent = tr('+500 Монет', '+500 Gold');
+      document.getElementById('goldPackDesc').textContent = tr('Обмен кристаллов', 'Gem exchange');
+      document.getElementById('equipTitle').textContent = tr('🧙 Герои и Снаряжение', '🧙 Heroes & Gear');
+      document.getElementById('inventoryHeader').textContent = tr('Снаряжение (нажми, чтобы надеть)', 'Gear (tap to equip)');
+      document.getElementById('talentsTitle').textContent = tr('📘 Дерево Талантов', '📘 Talent Tree');
+      document.getElementById('bonusTitle').textContent = tr('🎁 Ежедневные Бонусы', '🎁 Daily Bonuses');
+      document.getElementById('wheelCardTitle').textContent = tr('Колесо Удачи', 'Lucky Wheel');
+      document.getElementById('wheelCardDesc').textContent = tr('Бесплатная прокрутка раз в 12 часов!', 'Free spin every 12 hours!');
+      document.getElementById('afkCardTitle').textContent = tr('AFK Награда', 'AFK Reward');
+      document.getElementById('navLblShop').textContent = tr('Магазин', 'Shop');
+      document.getElementById('navLblEquip').textContent = tr('Герой', 'Gear');
+      document.getElementById('navLblFight').textContent = tr('Бой', 'Fight');
+      document.getElementById('navLblTalents').textContent = tr('Таланты', 'Talents');
+      document.getElementById('navLblBonus').textContent = tr('Бонусы', 'Bonus');
+      document.getElementById('skillModalTitle').textContent = tr('⚡ Выбери навык!', '⚡ Choose a skill!');
+      document.getElementById('wheelModalTitle').textContent = tr('🎡 Колесо Удачи', '🎡 Lucky Wheel');
+      document.getElementById('resumeBtn').textContent = tr('Продолжить', 'Resume');
+      document.getElementById('toMenuBtn').textContent = tr('В меню', 'Menu');
+      updateAutoBtn();
+    }
+
+    // ========= ТОСТ =========
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    // ========= ГЕРОИ И НАВЫКИ =========
+    const HEROES = {
+      mage:   { name: 'Аркан-Маг',    nameEn: 'Arcane Mage', icon: '🧙‍♀️', img: 'герой маг.png',          hp: 110, atk: 24, spd: 215, color: '#38bdf8' },
+      ninja:  { name: 'Белый Ниндзя', nameEn: 'White Ninja', icon: '🥷',   img: 'герой ниндзя.png',       hp: 95,  atk: 28, spd: 245, color: '#4ade80' },
+      knight: { name: 'Кибер-Рыцарь', nameEn: 'Cyber Knight',icon: '🛡️',   img: 'герой рыцарь.png',       hp: 145, atk: 22, spd: 195, color: '#38bdf8' },
+      firecat:{ name: 'Огненный Кот', nameEn: 'Fire Cat',    icon: '🔥',   img: 'герой огненный кот.png', hp: 105, atk: 27, spd: 230, color: '#fb923c' }
+    };
+    const HERO_SPRITES = {};
+    Object.entries(HEROES).forEach(([id, h]) => {
+      const img = new Image();
+      img.src = encodeURI(h.img);
+      HERO_SPRITES[id] = { img, loaded: false, failed: false };
+      img.onload = () => { HERO_SPRITES[id].loaded = true; };
+      img.onerror = () => { HERO_SPRITES[id].failed = true; };
+    });
+
+    const SKILL_POOL = [
+      { id: 'fireball',  icon: '🔥', name: 'Огненный Шар', nameEn: 'Fireball',       desc: '+1 огненный шар',        descEn: '+1 fireball',             color: '#f97316', bg: 'from-orange-500/30 to-red-600/30 border-orange-400/70' },
+      { id: 'boomerang', icon: '🪃', name: 'Бумеранг',     nameEn: 'Boomerang',      desc: 'Возвращающееся лезвие',  descEn: 'Returning blade',         color: '#38bdf8', bg: 'from-sky-500/30 to-blue-600/30 border-sky-400/70' },
+      { id: 'arrow',     icon: '🏹', name: 'Золотая Стрела',nameEn: 'Gold Arrow',    desc: 'Рикошетит по врагам',    descEn: 'Bounces between enemies', color: '#fde047', bg: 'from-yellow-500/30 to-amber-600/30 border-yellow-300/70' },
+      { id: 'tornado',   icon: '🌪️', name: 'Торнадо',      nameEn: 'Tornado',        desc: 'Вихрь, бьющий толпу',    descEn: 'Whirlwind AoE damage',    color: '#67e8f9', bg: 'from-cyan-500/30 to-teal-600/30 border-cyan-300/70' },
+      { id: 'aura',      icon: '✨', name: 'Аура Света',   nameEn: 'Light Aura',     desc: 'Урон вокруг героя',      descEn: 'Damage around hero',      color: '#facc15', bg: 'from-amber-400/30 to-yellow-500/30 border-amber-300/70' },
+      { id: 'heal',      icon: '❤️', name: 'Исцеление',    nameEn: 'Healing',        desc: '+15 Max HP и +45 HP',    descEn: '+15 Max HP & +45 HP',     color: '#fb7185', bg: 'from-rose-500/30 to-pink-600/30 border-rose-400/70' }
+    ];
+
+    function getSkillSvg(id) {
+      const svgs = {
+        fireball: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(249,115,22,0.55)]">
+          <defs><radialGradient id="sgF" cx="50%" cy="60%" r="55%"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#fb923c"/><stop offset="100%" stop-color="#dc2626"/></radialGradient></defs>
+          <path d="M32 6 C40 18, 52 24, 52 38 C52 50, 43 58, 32 58 C21 58, 12 50, 12 38 C12 26, 20 20, 26 12 C28 16, 30 16, 32 6 Z" fill="url(#sgF)" stroke="#450a0a" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M32 26 C37 33, 41 36, 41 43 C41 49, 37 53, 32 53 C27 53, 23 49, 23 43 C23 36, 27 33, 32 26 Z" fill="#fef9c3"/>
+        </svg>`,
+        boomerang: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(56,189,248,0.55)]">
+          <defs><linearGradient id="sgB" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs>
+          <path d="M14 48 C14 26, 26 14, 48 14 L52 24 C36 24, 24 36, 24 52 Z" fill="url(#sgB)" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="24" cy="24" r="3" fill="#fff"/>
+          <path d="M22 44 C24 32, 32 24, 44 22" fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`,
+        arrow: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(253,224,71,0.55)]">
+          <defs><linearGradient id="sgA" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#fef08a"/></linearGradient></defs>
+          <line x1="12" y1="52" x2="46" y2="18" stroke="#fef08a" stroke-width="6" stroke-linecap="round"/>
+          <line x1="12" y1="52" x2="46" y2="18" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+          <polygon points="54,10 34,16 48,30" fill="url(#sgA)" stroke="#451a03" stroke-width="2.8" stroke-linejoin="round"/>
+          <polygon points="10,54 20,52 12,44" fill="#fb7185" stroke="#450a0a" stroke-width="2"/>
+        </svg>`,
+        tornado: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(103,232,249,0.55)]">
+          <ellipse cx="32" cy="18" rx="22" ry="7" fill="#a5f3fc" stroke="#0e7490" stroke-width="3"/>
+          <ellipse cx="32" cy="29" rx="17" ry="5.5" fill="#67e8f9" stroke="#0e7490" stroke-width="2.8"/>
+          <ellipse cx="32" cy="39" rx="12" ry="4.5" fill="#22d3ee" stroke="#0e7490" stroke-width="2.6"/>
+          <path d="M26 48 Q32 58 38 48" fill="#06b6d4" stroke="#0e7490" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`,
+        aura: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(250,204,21,0.55)]">
+          <circle cx="32" cy="32" r="22" fill="rgba(253,224,71,0.22)" stroke="#fde047" stroke-width="3.5" stroke-dasharray="10 6"/>
+          <circle cx="32" cy="32" r="13" fill="rgba(254,240,138,0.45)" stroke="#f59e0b" stroke-width="2.5"/>
+          <path d="M32 10 L35 28 L54 32 L35 36 L32 54 L29 36 L10 32 L29 28 Z" fill="#fef9c3" stroke="#92400e" stroke-width="2"/>
+        </svg>`,
+        heal: `<svg viewBox="0 0 64 64" class="w-12 h-12 drop-shadow-[0_4px_8px_rgba(251,113,133,0.55)]">
+          <defs><radialGradient id="sgH" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fecdd3"/><stop offset="50%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></radialGradient></defs>
+          <path d="M32 54 C14 40, 8 28, 12 19 C16 10, 26 10, 32 19 C38 10, 48 10, 52 19 C56 28, 50 40, 32 54 Z" fill="url(#sgH)" stroke="#4c0519" stroke-width="3" stroke-linejoin="round"/>
+          <rect x="29" y="23" width="6" height="16" rx="2" fill="#fff"/>
+          <rect x="24" y="28" width="16" height="6" rx="2" fill="#fff"/>
+        </svg>`
+      };
+      return svgs[id] || `<span class="text-4xl">⚡</span>`;
+    }
+
+    function updateBiomeBadge() {
+      const idx = Save.biome % BIOMES.length;
+      const b = BIOMES[idx];
+      const el = document.getElementById('chapterBadge');
+      if (el) el.textContent = tr(b.name, b.nameEn);
+    }
+    function changeBiome(delta) {
+      Save.biome = ((Save.biome || 0) + delta + BIOMES.length) % BIOMES.length;
+      activeBiomeIdx = Save.biome;
+      saveGame();
+      updateBiomeBadge();
+    }
+
+    // ========= ХОЛСТЫ, БИОМЫ И СПРАЙТЫ ВРАГОВ =========
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const menuBg = document.getElementById('menuBgCanvas');
+    const mctx = menuBg.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      menuBg.width = window.innerWidth;
+      menuBg.height = window.innerHeight;
+    }
+
+    const BIOMES = [
+      { name: '🌼 1. Цветочный Луг',    nameEn: '🌼 1. Flower Meadow',  img: 'поле 1.jpg', fallbackA: '#4d9b52', fallbackB: '#428747' },
+      { name: '🪨 2. Каменная Тропа',   nameEn: '🪨 2. Stone Path',     img: 'поле 2.jpg', fallbackA: '#78716c', fallbackB: '#57534e' },
+      { name: '💎 3. Кристальная Пещера',nameEn: '💎 3. Crystal Cave',  img: 'поле 3.jpg', fallbackA: '#312e81', fallbackB: '#1e1b4b' },
+      { name: '🏛️ 4. Древние Руины',    nameEn: '🏛️ 4. Ancient Ruins',  img: 'поле 4.jpg', fallbackA: '#475569', fallbackB: '#334155' },
+      { name: '🌲 5. Тёмный Лес',       nameEn: '🌲 5. Dark Forest',    img: 'поле 5.jpg', fallbackA: '#14532d', fallbackB: '#052e16' }
+    ];
+    let activeBiomeIdx = (Save.biome || 0) % BIOMES.length;
+
+    const BIOME_TEXTURES = BIOMES.map(b => {
+      const img = new Image();
+      img.src = encodeURI(b.img);
+      const entry = { img, loaded: false, failed: false };
+      img.onload = () => { entry.loaded = true; };
+      img.onerror = () => { entry.failed = true; };
+      return entry;
+    });
+
+    const MOB_FILES = [
+      'моб 1.png', 'моб 2.png', 'моб 3.png', 'моб 4.png', 'моб 5.png',
+      'моб 6.png', 'моб 7.png', 'моб 8.png', 'моб 9.png', 'моб 10.png'
+    ];
+    const MOB_SPRITES = MOB_FILES.map(f => {
+      const img = new Image();
+      img.src = encodeURI(f);
+      const entry = { img, loaded: false, failed: false };
+      img.onload = () => { entry.loaded = true; };
+      img.onerror = () => { entry.failed = true; };
+      return entry;
+    });
+
+    const BOSS_FILES = [
+      'босс 1.png', 'босс 2.png', 'босс 3.png', 'босс 4.png', 'босс 5.png'
+    ];
+    const BOSS_SPRITES = BOSS_FILES.map(f => {
+      const img = new Image();
+      img.src = encodeURI(f);
+      const entry = { img, loaded: false, failed: false };
+      img.onload = () => { entry.loaded = true; };
+      img.onerror = () => { entry.failed = true; };
+      return entry;
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // ========= СОСТОЯНИЕ ИГРЫ =========
+    const Game = {
+      running: false,
+      paused: false,
+      modalOpen: false,
+      autoAtk: true,
+      time: 0,
+      kills: 0,
+      goldRun: 0,
+      spawnTimer: 0,
+      bossSpawned: false,
+      player: {
+        x: 0, y: 0, hp: 110, maxHp: 110, atk: 24, spd: 215,
+        lvl: 1, xp: 0, nextXp: 25, angle: 0, bob: 0, moving: false,
+        attackAnim: 0, hurtAnim: 0, idleTime: 0,
+        skills: { fireball: 1, boomerang: 0, arrow: 0, tornado: 0, aura: 0 },
+        cd: { fireball: 0, boomerang: 0, arrow: 0, tornado: 0, aura: 0 }
+      },
+      enemies: [],
+      bullets: [],
+      boomerangs: [],
+      tornadoes: [],
+      gems: [],
+      coins: [],
+      chests: [],
+      floats: []
+    };
+
+    // ========= МЕНЮ И ВКЛАДКИ =========
+    function switchTab(name) {
+      ['shop', 'equip', 'fight', 'talents', 'bonus'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        const nav = document.getElementById('nav-' + t);
+        if (t === name) {
+          el.classList.remove('hidden'); el.classList.add('flex');
+          nav.classList.add('active');
+        } else {
+          el.classList.add('hidden'); el.classList.remove('flex');
+          nav.classList.remove('active');
+        }
+      });
+      if (name === 'equip') renderEquip();
+      if (name === 'talents') renderTalents();
+    }
+
+    function updateMenuUI() {
+      document.getElementById('uiGold').textContent = Save.gold;
+      document.getElementById('uiGems').textContent = Save.gems;
+      document.getElementById('uiEnergy').textContent = `${Save.energy}/30`;
+      const h = HEROES[Save.hero] || HEROES.mage;
+      const previewImg = document.getElementById('menuHeroPreviewImg');
+      const fallbackEl = document.getElementById('menuHeroPreviewFallback');
+      if (previewImg) {
+        previewImg.style.display = 'block';
+        fallbackEl.style.display = 'none';
+        previewImg.src = encodeURI(h.img);
+      }
+      fallbackEl.textContent = h.icon;
+      document.getElementById('menuHeroName').textContent = tr(h.name, h.nameEn);
+      updateWheelTimers();
+    }
+
+    function renderEquip() {
+      const hg = document.getElementById('heroSelectGrid');
+      hg.innerHTML = Object.entries(HEROES).map(([id, h]) => {
+        const active = Save.hero === id;
+        return `<button onclick="selectHero('${id}')" class="game-panel rounded-2xl p-2 flex flex-col items-center gap-1 cursor-pointer ${active ? 'border-amber-300 ring-2 ring-amber-300/60' : ''}">
+          <img src="${encodeURI(h.img)}" alt="${tr(h.name, h.nameEn)}" class="w-16 h-16 object-contain hero-float" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" /><span class="hidden text-3xl">${h.icon}</span>
+          <span class="text-[10px] font-black leading-tight text-center">${tr(h.name, h.nameEn)}</span>
+        </button>`;
+      }).join('');
+
+      const ig = document.getElementById('inventoryGrid');
+      if (!Save.items.length) {
+        ig.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-4">${tr('Пока пусто — открой сундук в магазине!', 'Empty — open a chest in the Shop!')}</div>`;
+        return;
+      }
+      ig.innerHTML = Save.items.map(it => {
+        const meta = getRarityMeta(it.rarity);
+        return `<button onclick="toggleEquipItem('${it.id}')" class="chest-slot ${meta.cls} w-full cursor-pointer ${it.equipped ? 'ring-2 ring-lime-300' : ''}">
+          <span class="text-2xl">${it.icon}</span>
+          <span class="text-[9px] font-black text-center px-1 leading-tight">${tr(it.name, it.nameEn)}</span>
+          <span class="text-[9px] font-black text-amber-300">+${it.atk} ${it.equipped ? '✓' : ''}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function selectHero(id) {
+      Save.hero = id;
+      saveGame();
+      updateMenuUI();
+      renderEquip();
+    }
+
+    function cycleHero(delta) {
+      const ids = Object.keys(HEROES);
+      const curIdx = Math.max(0, ids.indexOf(Save.hero));
+      const nextId = ids[(curIdx + delta + ids.length) % ids.length];
+      Save.hero = nextId;
+      saveGame();
+      updateMenuUI();
+      if (document.getElementById('tab-equip').classList.contains('flex')) renderEquip();
+    }
+
+    function renderTalents() {
+      const defs = [
+        { id: 'atk', icon: '⚔️', img: '', name: 'Сила Атаки', nameEn: 'Attack Power', step: '+5 ATK' },
+        { id: 'hp', icon: '❤️', img: 'сердце здоровья.png', name: 'Здоровье', nameEn: 'Max HP', step: '+20 HP' },
+        { id: 'spd', icon: '👟', img: '', name: 'Скорость', nameEn: 'Move Speed', step: '+10 SPD' },
+        { id: 'mag', icon: '🧲', img: 'магнит.png', name: 'Магнит', nameEn: 'Magnet', step: '+20%' }
+      ];
+      document.getElementById('talentsList').innerHTML = defs.map(d => {
+        const lvl = Save.talents[d.id] || 0;
+        const cost = 100 + lvl * 80;
+        const iconHtml = d.img
+          ? `<img src="${encodeURI(d.img)}" alt="" class="w-9 h-9 object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" /><span class="hidden text-3xl">${d.icon}</span>`
+          : `<span class="text-3xl">${d.icon}</span>`;
+        return `<div class="game-panel rounded-2xl p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            ${iconHtml}
+            <div>
+              <div class="font-black text-sm">${tr(d.name, d.nameEn)} <span class="text-amber-300 text-xs">Lv.${lvl}</span></div>
+              <div class="text-[11px] text-emerald-300 font-bold">${d.step}</div>
+            </div>
+          </div>
+          <button onclick="upgradeTalent('${d.id}')" class="gold-btn px-3 py-2 rounded-xl font-black text-xs cursor-pointer">🪙 ${cost}</button>
+        </div>`;
+      }).join('');
+    }
+
+    function upgradeTalent(id) {
+      const lvl = Save.talents[id] || 0;
+      const cost = 100 + lvl * 80;
+      if (Save.gold < cost) {
+        showToast(tr('Недостаточно монет!', 'Not enough gold!'));
+        return;
+      }
+      Save.gold -= cost;
+      Save.talents[id] = lvl + 1;
+      saveGame();
+      updateMenuUI();
+      renderTalents();
+      showToast(tr('Талант улучшен!', 'Talent upgraded!'));
+    }
+
+    function toggleEquipItem(id) {
+      const it = Save.items.find(x => x.id === id);
+      if (!it) return;
+      it.equipped = !it.equipped;
+      saveGame();
+      renderEquip();
+    }
+
+    function claimAfk() {
+      Save.gold += 120;
+      Save.gems += 5;
+      saveGame();
+      updateMenuUI();
+      showToast(tr('⏳ +120 монет и +5 кристаллов!', '⏳ +120 gold & +5 gems!'));
+    }
+
+    function formatCd(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      const h = String(Math.floor(total / 3600)).padStart(2, '0');
+      const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+      const s = String(total % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    let wheelSpinning = false;
+    function updateWheelTimers() {
+      const rem = (Save.lastWheelSpin + WHEEL_COOLDOWN_MS) - Date.now();
+      const ready = rem <= 0;
+      const cdText = document.getElementById('wheelCooldownText');
+      const spinBtn = document.getElementById('spinWheelBtn');
+      const bonusBtn = document.getElementById('bonusWheelBtn');
+      if (cdText) cdText.textContent = ready ? tr('Готово к вращению!', 'Ready to spin!') : `${tr('Следующее вращение через', 'Next spin in')}: ${formatCd(rem)}`;
+      if (spinBtn) {
+        spinBtn.textContent = ready ? tr('Крутить!', 'Spin!') : formatCd(rem);
+        spinBtn.style.opacity = ready ? '1' : '0.6';
+      }
+      if (bonusBtn) {
+        bonusBtn.textContent = ready ? tr('Крутить!', 'Spin!') : formatCd(rem);
+        bonusBtn.style.opacity = ready ? '1' : '0.6';
+      }
+    }
+
+    // ========= АНИМИРОВАННЫЙ 2.5D ФОН МЕНЮ (С ВЫБРАННЫМ БИОМОМ) =========
+    let bgT = 0;
+    function renderMenuBg(dt) {
+      bgT += dt;
+      const w = menuBg.width, h = menuBg.height;
+      const idx = (Save.biome || 0) % BIOMES.length;
+      const biome = BIOMES[idx] || BIOMES[0];
+      const tex = BIOME_TEXTURES[idx];
+
+      if (tex && tex.loaded && !tex.failed) {
+        const tileSize = 420;
+        const scrollX = (bgT * 28) % tileSize;
+        const scrollY = (bgT * 18) % tileSize;
+        for (let tx = -scrollX - tileSize; tx < w + tileSize; tx += tileSize) {
+          for (let ty = -scrollY - tileSize; ty < h + tileSize; ty += tileSize) {
+            mctx.drawImage(tex.img, tx, ty, tileSize, tileSize);
+          }
+        }
+        // Мягкое затемнение для читаемости кнопок и текста меню
+        const shade = mctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.12, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+        shade.addColorStop(0, 'rgba(15, 23, 42, 0.15)');
+        shade.addColorStop(1, 'rgba(15, 23, 42, 0.62)');
+        mctx.fillStyle = shade;
+        mctx.fillRect(0, 0, w, h);
+      } else {
+        // Запасной анимированный градиент, если JPG ещё не загружен рядом с index.html
+        const g = mctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, biome.fallbackA);
+        g.addColorStop(1, biome.fallbackB);
+        mctx.fillStyle = g;
+        mctx.fillRect(0, 0, w, h);
+
+        const step = 110;
+        const ox = (bgT * 24) % step;
+        const oy = (bgT * 16) % step;
+        for (let x = -ox - step; x < w + step; x += step) {
+          for (let y = -oy - step; y < h + step; y += step) {
+            const ix = Math.floor((x + ox) / step), iy = Math.floor((y + oy) / step);
+            mctx.fillStyle = ((ix + iy) & 1) === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+            mctx.fillRect(x, y, step, step);
+          }
+        }
+      }
+
+      // Парящие светлячки
+      mctx.fillStyle = 'rgba(254, 249, 195, 0.8)';
+      for (let i = 0; i < 12; i++) {
+        const fx = (w * 0.08 + i * w * 0.075) + Math.sin(bgT * 1.1 + i) * 24;
+        const fy = (h * 0.15 + ((i * 97) % (h * 0.7))) + Math.cos(bgT * 1.4 + i * 2) * 28;
+        mctx.beginPath();
+        mctx.arc(fx, fy, 2.5 + Math.sin(bgT * 3 + i) * 1.2, 0, Math.PI * 2);
+        mctx.fill();
+      }
+    }
+    setInterval(updateWheelTimers, 1000);
+
+    function openWheelModal() {
+      updateWheelTimers();
+      document.getElementById('wheelModal').style.display = 'flex';
+    }
+    function closeWheelModal() {
+      if (wheelSpinning) return;
+      document.getElementById('wheelModal').style.display = 'none';
+    }
+    function spinWheel() {
+      if (wheelSpinning) return;
+      const rem = (Save.lastWheelSpin + WHEEL_COOLDOWN_MS) - Date.now();
+      if (rem > 0) { showToast(formatCd(rem)); return; }
+      wheelSpinning = true;
+      const el = document.getElementById('wheelSpinner');
+      const deg = 1440 + Math.floor(Math.random() * 360);
+      el.style.transition = 'transform 2.6s cubic-bezier(0.15, 0.85, 0.2, 1)';
+      el.style.transform = `rotate(${deg}deg)`;
+      setTimeout(() => {
+        Save.lastWheelSpin = Date.now();
+        Save.gold += 200;
+        Save.gems += 20;
+        saveGame();
+        updateMenuUI();
+        showToast(tr('🎁 +200 монет и +20 кристаллов!', '🎁 +200 gold & +20 gems!'));
+        wheelSpinning = false;
+      }, 2700);
+    }
+
+    // ========= РУЛЕТКА СУНДУКОВ =========
+    let chestOpening = false;
+    let lastChestItem = null;
+    function getRarityMeta(rarity) {
+      const map = {
+        common: { label: tr('Обычное', 'Common'), cls: 'rarity-common', color: '#cbd5e1' },
+        rare: { label: tr('Редкое', 'Rare'), cls: 'rarity-rare', color: '#38bdf8' },
+        epic: { label: tr('Эпическое', 'Epic'), cls: 'rarity-epic', color: '#d8b4fe' },
+        ssr: { label: 'SSR ★', cls: 'rarity-ssr', color: '#fde047' }
+      };
+      return map[rarity] || map.common;
+    }
+
+    function openLootChest(type) {
+      if (chestOpening) return;
+      const cost = type === 'epic' ? 60 : 20;
+      if (Save.gems < cost) {
+        showToast(tr('Недостаточно кристаллов!', 'Not enough gems!'));
+        return;
+      }
+      Save.gems -= cost;
+      saveGame();
+      updateMenuUI();
+
+      const basePool = [
+        { name: 'Клинок Ветра', nameEn: 'Wind Blade', icon: '🗡️', baseAtk: 9 },
+        { name: 'Посох Звёзд', nameEn: 'Star Staff', icon: '🔮', baseAtk: 11 },
+        { name: 'Сюрикен Тени', nameEn: 'Shadow Shuriken', icon: '✦', baseAtk: 10 },
+        { name: 'Щит Света', nameEn: 'Light Shield', icon: '🛡️', baseAtk: 8 },
+        { name: 'Кольцо Огня', nameEn: 'Fire Ring', icon: '💍', baseAtk: 12 },
+        { name: 'Сапоги Ветра', nameEn: 'Wind Boots', icon: '👢', baseAtk: 7 }
+      ];
+
+      function rollRarity() {
+        const r = Math.random();
+        if (type === 'epic') {
+          if (r < 0.18) return 'ssr';
+          if (r < 0.52) return 'epic';
+          if (r < 0.85) return 'rare';
+          return 'common';
+        }
+        if (r < 0.04) return 'ssr';
+        if (r < 0.18) return 'epic';
+        if (r < 0.50) return 'rare';
+        return 'common';
+      }
+
+      const multMap = { common: 1, rare: 1.45, epic: 2.0, ssr: 2.75 };
+      const makeItem = () => {
+        const b = basePool[Math.floor(Math.random() * basePool.length)];
+        const rarity = rollRarity();
+        return {
+          id: 'it_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+          name: b.name, nameEn: b.nameEn, icon: b.icon, rarity,
+          atk: Math.round(b.baseAtk * multMap[rarity]), equipped: false
+        };
+      };
+
+      const totalSlots = 28;
+      const winIndex = 22;
+      const strip = Array.from({ length: totalSlots }, () => makeItem());
+      const winner = strip[winIndex];
+      lastChestItem = winner;
+
+      chestOpening = true;
+      const modal = document.getElementById('chestModal');
+      const track = document.getElementById('chestTrack');
+      const resBox = document.getElementById('chestResultBox');
+      const btns = document.getElementById('chestActionBtns');
+      document.getElementById('chestModalTitle').textContent = type === 'epic'
+        ? tr('👑 Эпический Сундук', '👑 Epic Chest')
+        : tr('🧰 Обычный Сундук', '🧰 Normal Chest');
+      resBox.classList.add('hidden'); resBox.classList.remove('flex');
+      btns.classList.add('hidden'); btns.classList.remove('flex');
+
+      track.style.transition = 'none';
+      track.style.transform = 'translateX(0px)';
+      track.innerHTML = strip.map(it => {
+        const meta = getRarityMeta(it.rarity);
+        return `<div class="chest-slot ${meta.cls}">
+          <span class="text-3xl">${it.icon}</span>
+          <span class="text-[9px] font-black text-center px-1 leading-tight">${tr(it.name, it.nameEn)}</span>
+          <span class="text-[9px] font-black text-amber-300">+${it.atk}</span>
+        </div>`;
+      }).join('');
+
+      modal.style.display = 'flex';
+
+      requestAnimationFrame(() => {
+        const viewport = track.parentElement;
+        const slotW = 82, gap = 10, step = slotW + gap;
+        const jitter = (Math.random() - 0.5) * 28;
+        const targetX = -(winIndex * step + slotW / 2 - viewport.clientWidth / 2 + 8 + jitter);
+        requestAnimationFrame(() => {
+          track.style.transition = 'transform 3.1s cubic-bezier(0.12, 0.82, 0.18, 1)';
+          track.style.transform = `translateX(${targetX}px)`;
+        });
+      });
+
+      setTimeout(() => {
+        Save.items.push(winner);
+        saveGame();
+        updateMenuUI();
+        if (document.getElementById('tab-equip').classList.contains('flex')) renderEquip();
+        const meta = getRarityMeta(winner.rarity);
+        const rarEl = document.getElementById('chestResultRarity');
+        rarEl.textContent = meta.label;
+        rarEl.style.color = meta.color;
+        document.getElementById('chestResultIcon').textContent = winner.icon;
+        document.getElementById('chestResultName').textContent = tr(winner.name, winner.nameEn);
+        document.getElementById('chestResultStat').textContent = `+${winner.atk} ATK`;
+        document.getElementById('chestEquipBtn').textContent = tr('Экипировать', 'Equip');
+        resBox.classList.remove('hidden'); resBox.classList.add('flex');
+        btns.classList.remove('hidden'); btns.classList.add('flex');
+        chestOpening = false;
+      }, 3200);
+    }
+
+    function equipLastChestItem() {
+      if (lastChestItem) {
+        lastChestItem.equipped = true;
+        saveGame();
+        showToast(tr('Экипировано!', 'Equipped!'));
+        if (document.getElementById('tab-equip').classList.contains('flex')) renderEquip();
+      }
+      closeChestModal();
+    }
+
+    function closeChestModal() {
+      if (chestOpening) return;
+      document.getElementById('chestModal').style.display = 'none';
+    }
+
+    function buyGoldPack() {
+      if (Save.gems < 15) {
+        showToast(tr('Недостаточно кристаллов!', 'Not enough gems!'));
+        return;
+      }
+      Save.gems -= 15;
+      Save.gold += 500;
+      saveGame();
+      updateMenuUI();
+      showToast(tr('+500 монет!', '+500 gold!'));
+    }
+
+    // ========= УПРАВЛЕНИЕ (ПК И ТЕЛЕФОН) =========
+    const Keys = {};
+    window.addEventListener('keydown', e => { Keys[e.code] = true; });
+    window.addEventListener('keyup', e => { Keys[e.code] = false; });
+
+    const Joy = { active: false, sx: 0, sy: 0, dx: 0, dy: 0 };
+    const joyBase = document.getElementById('joyBase');
+    const joyKnob = document.getElementById('joyKnob');
+
+    canvas.addEventListener('touchstart', e => {
+      if (!Game.running || Game.paused || Game.modalOpen) return;
+      const t = e.touches[0];
+      Joy.active = true; Joy.sx = t.clientX; Joy.sy = t.clientY; Joy.dx = 0; Joy.dy = 0;
+      joyBase.style.left = t.clientX + 'px';
+      joyBase.style.top = t.clientY + 'px';
+      joyBase.classList.remove('hidden');
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (!Joy.active) return;
+      const t = e.touches[0];
+      const vx = t.clientX - Joy.sx, vy = t.clientY - Joy.sy;
+      const maxR = 44;
+      const dist = Math.hypot(vx, vy);
+      const scale = dist > maxR ? maxR / dist : 1;
+      Joy.dx = (vx * scale) / maxR;
+      Joy.dy = (vy * scale) / maxR;
+      joyKnob.style.transform = `translate(calc(-50% + ${vx * scale}px), calc(-50% + ${vy * scale}px))`;
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => {
+      Joy.active = false; Joy.dx = 0; Joy.dy = 0;
+      joyBase.classList.add('hidden');
+      joyKnob.style.transform = 'translate(-50%,-50%)';
+    });
+
+    function toggleAutoAtk() {
+      Game.autoAtk = !Game.autoAtk;
+      updateAutoBtn();
+    }
+    function updateAutoBtn() {
+      const b = document.getElementById('autoAtkBtn');
+      b.textContent = Game.autoAtk ? tr('Авто: ВКЛ', 'Auto: ON') : tr('Авто: ВЫКЛ', 'Auto: OFF');
+    }
+
+    // ========= ИГРОВОЙ ЦИКЛ =========
+    function startGame() {
+      const h = HEROES[Save.hero] || HEROES.mage;
+      const gearAtk = Save.items.filter(i => i.equipped).reduce((s, i) => s + i.atk, 0);
+      const maxHp = h.hp + (Save.talents.hp || 0) * 20;
+      activeBiomeIdx = (Save.biome || 0) % BIOMES.length;
+      Game.running = true; Game.paused = false; Game.modalOpen = false;
+      Game.time = 0; Game.kills = 0; Game.goldRun = 0; Game.spawnTimer = 0; Game.bossSpawned = false;
+      Game.enemies = []; Game.bullets = []; Game.boomerangs = []; Game.tornadoes = [];
+      Game.gems = []; Game.coins = []; Game.chests = []; Game.floats = [];
+      Game.player = {
+        x: 0, y: 0, hp: maxHp, maxHp,
+        atk: h.atk + gearAtk + (Save.talents.atk || 0) * 5,
+        spd: h.spd + (Save.talents.spd || 0) * 10,
+        lvl: 1, xp: 0, nextXp: 20, angle: 0, bob: 0, moving: false,
+        attackAnim: 0, hurtAnim: 0, idleTime: 0,
+        skills: { fireball: 1, boomerang: 0, arrow: 0, tornado: 0, aura: 0 },
+        cd: { fireball: 0, boomerang: 0, arrow: 0, tornado: 0, aura: 0 }
+      };
+      document.getElementById('menuUI').classList.add('hidden');
+      menuBg.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      const hud = document.getElementById('hudUI');
+      hud.classList.remove('hidden'); hud.classList.add('flex');
+      document.getElementById('bossBarWrap').classList.add('hidden');
+    }
+
+    function togglePause() {
+      if (!Game.running) return;
+      Game.paused = !Game.paused;
+      const m = document.getElementById('pauseModal');
+      if (Game.paused) {
+        document.getElementById('pauseTitle').textContent = tr('Пауза', 'Paused');
+        document.getElementById('pauseStats').textContent = `${tr('Убийств', 'Kills')}: ${Game.kills} • 🪙 ${Game.goldRun}`;
+        document.getElementById('resumeBtn').classList.remove('hidden');
+        m.style.display = 'flex';
+      } else {
+        m.style.display = 'none';
+      }
+    }
+
+    function returnToMenu() {
+      Save.gold += Game.goldRun;
+      saveGame();
+      Game.running = false; Game.paused = false; Game.modalOpen = false;
+      document.getElementById('pauseModal').style.display = 'none';
+      document.getElementById('skillModal').style.display = 'none';
+      document.getElementById('hudUI').classList.add('hidden');
+      canvas.classList.add('hidden');
+      menuBg.classList.remove('hidden');
+      document.getElementById('menuUI').classList.remove('hidden');
+      updateMenuUI();
+    }
+
+    function openSkillChoice() {
+      Game.modalOpen = true;
+      const pool = [...SKILL_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+      document.getElementById('skillCards').innerHTML = pool.map(s => {
+        const curLvl = s.id === 'heal' ? null : (Game.player.skills[s.id] || 0);
+        const lvlBadge = curLvl === null
+          ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/30 border border-rose-300/60 text-[10px] font-black text-rose-200">+HP</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-slate-900/70 border border-white/25 text-[10px] font-black text-amber-200">Lv.${curLvl} → ${curLvl + 1}</span>`;
+        return `
+        <button onclick="pickSkill('${s.id}')" class="game-panel rounded-2xl p-3 flex items-center gap-3 text-left cursor-pointer bg-gradient-to-r ${s.bg} hover:scale-[1.02] transition-transform">
+          <div class="w-14 h-14 rounded-2xl bg-slate-950/55 border-2 border-white/25 flex items-center justify-center shrink-0">
+            ${getSkillSvg(s.id)}
+          </div>
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-black text-base text-white drop-shadow">${tr(s.name, s.nameEn)}</div>
+              ${lvlBadge}
+            </div>
+            <div class="text-xs font-bold text-slate-200 mt-0.5">${tr(s.desc, s.descEn)}</div>
+          </div>
+        </button>`;
+      }).join('');
+      document.getElementById('skillModal').style.display = 'flex';
+    }
+
+    function pickSkill(id) {
+      if (id === 'heal') {
+        Game.player.maxHp += 15;
+        Game.player.hp = Math.min(Game.player.maxHp, Game.player.hp + 45);
+      } else {
+        Game.player.skills[id] = (Game.player.skills[id] || 0) + 1;
+      }
+      document.getElementById('skillModal').style.display = 'none';
+      Game.modalOpen = false;
+    }
+
+    function spawnEnemy(isBoss = false) {
+      const ang = Math.random() * Math.PI * 2;
+      const r = Math.max(canvas.width, canvas.height) * 0.58 + 50;
+      const type = isBoss ? 'boss' : (Math.random() < 0.55 ? 'bat' : 'imp');
+      const hp = isBoss ? 1200 + Game.time * 8 : (type === 'bat' ? 28 : 48) + Game.time * 0.9;
+      const spriteIdx = isBoss
+        ? (activeBiomeIdx % BOSS_SPRITES.length)
+        : Math.floor(Math.random() * MOB_SPRITES.length);
+      Game.enemies.push({
+        x: Game.player.x + Math.cos(ang) * r,
+        y: Game.player.y + Math.sin(ang) * r,
+        type, spriteIdx, hp, maxHp: hp,
+        spd: isBoss ? 92 : (type === 'bat' ? 115 : 88),
+        r: isBoss ? 38 : 18, hitFlash: 0, wing: Math.random() * 6
+      });
+    }
+
+    function nearestEnemy() {
+      let best = null, bd = 1e9;
+      for (const e of Game.enemies) {
+        const d = Math.hypot(e.x - Game.player.x, e.y - Game.player.y);
+        if (d < bd) { bd = d; best = e; }
+      }
+      return best;
+    }
+
+    function damageEnemy(e, dmg, color = '#fff') {
+      e.hp -= dmg; e.hitFlash = 0.1;
+      Game.floats.push({ x: e.x + (Math.random() - 0.5) * 14, y: e.y - 18, txt: Math.round(dmg), life: 0.65, color });
+      if (e.hp <= 0) {
+        Game.kills++;
+        Game.gems.push({ x: e.x, y: e.y, val: e.type === 'boss' ? 40 : 6 });
+        if (Math.random() < 0.35 || e.type === 'boss') {
+          Game.coins.push({ x: e.x + 8, y: e.y + 4, val: e.type === 'boss' ? 80 : 5 });
+        }
+        if (e.type === 'boss') {
+          Game.chests.push({ x: e.x, y: e.y });
+          document.getElementById('bossBarWrap').classList.add('hidden');
+        }
+      }
+    }
+
+    function update(dt) {
+      if (!Game.running || Game.paused || Game.modalOpen) return;
+      const p = Game.player;
+      Game.time += dt;
+
+      // Движение
+      let mx = Joy.dx, my = Joy.dy;
+      if (Keys['KeyW'] || Keys['ArrowUp']) my -= 1;
+      if (Keys['KeyS'] || Keys['ArrowDown']) my += 1;
+      if (Keys['KeyA'] || Keys['ArrowLeft']) mx -= 1;
+      if (Keys['KeyD'] || Keys['ArrowRight']) mx += 1;
+      const len = Math.hypot(mx, my);
+      p.idleTime += dt;
+      if (p.attackAnim > 0) p.attackAnim = Math.max(0, p.attackAnim - dt * 5.2);
+      if (p.hurtAnim > 0) p.hurtAnim = Math.max(0, p.hurtAnim - dt * 3.8);
+      if (len > 0) {
+        p.moving = true;
+        mx /= Math.max(1, len); my /= Math.max(1, len);
+        p.x += mx * p.spd * dt; p.y += my * p.spd * dt;
+        p.angle = Math.atan2(my, mx);
+        p.bob += dt * 13;
+      } else {
+        p.moving = false;
+      }
+
+      // Спавн врагов и босса
+      const newBiomeIdx = ((Save.biome || 0) + Math.floor(Game.time / 45)) % BIOMES.length;
+      if (newBiomeIdx !== activeBiomeIdx) {
+        activeBiomeIdx = newBiomeIdx;
+        showToast(tr(BIOMES[activeBiomeIdx].name, BIOMES[activeBiomeIdx].nameEn));
+      }
+      Game.spawnTimer -= dt;
+      if (Game.spawnTimer <= 0 && Game.enemies.length < 75) {
+        spawnEnemy(false);
+        Game.spawnTimer = Math.max(0.28, 0.95 - Game.time * 0.006);
+      }
+      if (!Game.bossSpawned && Game.time >= 45) {
+        Game.bossSpawned = true;
+        spawnEnemy(true);
+        document.getElementById('bossBarWrap').classList.remove('hidden');
+        showToast(tr('🐉 Появился Босс-Дракон!', '🐉 Boss Dragon arrived!'));
+      }
+
+      // Авто-атака
+      const tgt = nearestEnemy();
+      if ((Game.autoAtk || Keys['Space']) && tgt) {
+        const ang = Math.atan2(tgt.y - p.y, tgt.x - p.x);
+        p.cd.fireball -= dt;
+        if (p.skills.fireball > 0 && p.cd.fireball <= 0) {
+          const n = p.skills.fireball;
+          for (let i = 0; i < n; i++) {
+            const a = ang + (i - (n - 1) / 2) * 0.18;
+            Game.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, dmg: p.atk, life: 1.6, kind: 'fire' });
+          }
+          p.attackAnim = 1;
+          p.cd.fireball = 0.55;
+        }
+        p.cd.boomerang -= dt;
+        if (p.skills.boomerang > 0 && p.cd.boomerang <= 0) {
+          Game.boomerangs.push({ x: p.x, y: p.y, vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380, dmg: p.atk * 1.15, t: 0, rot: 0 });
+          p.attackAnim = 1;
+          p.cd.boomerang = 1.45;
+        }
+        p.cd.arrow -= dt;
+        if (p.skills.arrow > 0 && p.cd.arrow <= 0) {
+          Game.bullets.push({ x: p.x, y: p.y, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560, dmg: p.atk * 1.35, life: 2.0, kind: 'arrow', bounces: 2 });
+          p.attackAnim = 1;
+          p.cd.arrow = 1.15;
+        }
+        p.cd.tornado -= dt;
+        if (p.skills.tornado > 0 && p.cd.tornado <= 0) {
+          Game.tornadoes.push({ x: p.x, y: p.y, vx: Math.cos(ang) * 165, vy: Math.sin(ang) * 165, dmg: p.atk * 0.55, life: 3.2, tick: 0 });
+          p.attackAnim = 1;
+          p.cd.tornado = 2.6;
+        }
+      }
+
+      // Аура света
+      if (p.skills.aura > 0) {
+        p.cd.aura -= dt;
+        if (p.cd.aura <= 0) {
+          const rad = 85 + p.skills.aura * 16;
+          for (const e of Game.enemies) {
+            if (Math.hypot(e.x - p.x, e.y - p.y) < rad) damageEnemy(e, p.atk * 0.45 * p.skills.aura, '#fde047');
+          }
+          p.cd.aura = 0.45;
+        }
+      }
+
+      // Пули
+      for (const b of Game.bullets) {
+        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        for (const e of Game.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - b.x, e.y - b.y) < e.r + 10) {
+            damageEnemy(e, b.dmg, b.kind === 'arrow' ? '#fde047' : '#fb923c');
+            if (b.kind === 'arrow' && b.bounces > 0) {
+              b.bounces--;
+              const next = Game.enemies.find(x => x !== e && x.hp > 0);
+              if (next) {
+                const a = Math.atan2(next.y - b.y, next.x - b.x);
+                b.vx = Math.cos(a) * 560; b.vy = Math.sin(a) * 560;
+              }
+            } else { b.life = 0; }
+            break;
+          }
+        }
+      }
+      Game.bullets = Game.bullets.filter(b => b.life > 0);
+
+      // Бумеранги
+      for (const bm of Game.boomerangs) {
+        bm.t += dt; bm.rot += dt * 16;
+        if (bm.t > 0.55) {
+          const a = Math.atan2(p.y - bm.y, p.x - bm.x);
+          bm.vx += Math.cos(a) * 1400 * dt; bm.vy += Math.sin(a) * 1400 * dt;
+        }
+        bm.x += bm.vx * dt; bm.y += bm.vy * dt;
+        for (const e of Game.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - bm.x, e.y - bm.y) < e.r + 14) {
+            damageEnemy(e, bm.dmg * dt * 6, '#38bdf8');
+          }
+        }
+      }
+      Game.boomerangs = Game.boomerangs.filter(bm => bm.t < 1.5);
+
+      // Торнадо
+      for (const tn of Game.tornadoes) {
+        tn.x += tn.vx * dt; tn.y += tn.vy * dt; tn.life -= dt; tn.tick -= dt;
+        if (tn.tick <= 0) {
+          for (const e of Game.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - tn.x, e.y - tn.y) < 42) damageEnemy(e, tn.dmg, '#67e8f9');
+          }
+          tn.tick = 0.25;
+        }
+      }
+      Game.tornadoes = Game.tornadoes.filter(tn => tn.life > 0);
+
+      // Враги
+      for (const e of Game.enemies) {
+        const a = Math.atan2(p.y - e.y, p.x - e.x);
+        e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt;
+        e.wing += dt * 12;
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+        if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + 16) {
+          p.hp -= (e.type === 'boss' ? 28 : 14) * dt;
+          p.hurtAnim = Math.min(1, p.hurtAnim + dt * 5);
+          if (p.hp <= 0) {
+            Game.paused = true;
+            document.getElementById('pauseTitle').textContent = tr('Поражение', 'Defeated');
+            document.getElementById('pauseStats').textContent = `${tr('Убийств', 'Kills')}: ${Game.kills} • 🪙 ${Game.goldRun}`;
+            document.getElementById('resumeBtn').classList.add('hidden');
+            document.getElementById('pauseModal').style.display = 'flex';
+            return;
+          }
+        }
+        if (e.type === 'boss') {
+          document.getElementById('bossHpFill').style.width = `${Math.max(0, e.hp / e.maxHp * 100)}%`;
+        }
+      }
+      Game.enemies = Game.enemies.filter(e => e.hp > 0);
+
+      // Сбор кристаллов и монет
+      const magR = 90 + (Save.talents.mag || 0) * 18;
+      for (const g of Game.gems) {
+        const d = Math.hypot(p.x - g.x, p.y - g.y);
+        if (d < magR) { const a = Math.atan2(p.y - g.y, p.x - g.x); g.x += Math.cos(a) * 360 * dt; g.y += Math.sin(a) * 360 * dt; }
+        if (d < 22) {
+          g.got = true; p.xp += g.val;
+          if (p.xp >= p.nextXp) {
+            p.xp -= p.nextXp; p.lvl++; p.nextXp = Math.round(p.nextXp * 1.35);
+            openSkillChoice();
+          }
+        }
+      }
+      Game.gems = Game.gems.filter(g => !g.got);
+
+      for (const c of Game.coins) {
+        const d = Math.hypot(p.x - c.x, p.y - c.y);
+        if (d < magR) { const a = Math.atan2(p.y - c.y, p.x - c.x); c.x += Math.cos(a) * 360 * dt; c.y += Math.sin(a) * 360 * dt; }
+        if (d < 22) { c.got = true; Game.goldRun += c.val; }
+      }
+      Game.coins = Game.coins.filter(c => !c.got);
+
+      for (const ch of Game.chests) {
+        if (Math.hypot(p.x - ch.x, p.y - ch.y) < 30) {
+          ch.got = true;
+          Game.goldRun += 150;
+          openSkillChoice();
+        }
+      }
+      Game.chests = Game.chests.filter(ch => !ch.got);
+
+      // Цифры урона
+      for (const f of Game.floats) { f.y -= 34 * dt; f.life -= dt; }
+      Game.floats = Game.floats.filter(f => f.life > 0);
+
+      // HUD
+      document.getElementById('hudXpBar').style.width = `${Math.min(100, p.xp / p.nextXp * 100)}%`;
+      document.getElementById('hudLvlText').textContent = `LVL ${p.lvl}`;
+      document.getElementById('hudGold').textContent = Game.goldRun;
+      document.getElementById('hudKills').textContent = Game.kills;
+      const m = String(Math.floor(Game.time / 60)).padStart(2, '0');
+      const s = String(Math.floor(Game.time % 60)).padStart(2, '0');
+      document.getElementById('hudTimer').textContent = `${m}:${s}`;
+      document.getElementById('waveProgressBar').style.width = `${Math.min(100, Game.time / 45 * 100)}%`;
+    }
+
+    // ========= ОТРИСОВКА 2.5D =========
+    function drawHero25D(c, x, y, heroId, angle, bob, scale = 1, pState = null) {
+      const moving = pState ? pState.moving : false;
+      const idleTime = pState ? pState.idleTime : performance.now() * 0.001;
+      const atk = pState ? pState.attackAnim : 0;
+      const hurt = pState ? pState.hurtAnim : 0;
+
+      const by = moving ? -Math.abs(Math.sin(bob)) * 6 * scale : Math.sin(idleTime * 3.2) * 2.5 * scale;
+      const tilt = moving ? Math.sin(bob) * 0.11 : Math.sin(idleTime * 1.6) * 0.025;
+      const hurtShakeX = hurt > 0 ? Math.sin(idleTime * 70) * 5 * hurt : 0;
+      const atkPulse = atk > 0 ? Math.sin(atk * Math.PI) : 0;
+      const lungeX = atkPulse * 7 * Math.cos(angle);
+      const lungeY = atkPulse * 5 * Math.sin(angle);
+      const breathX = 1 + Math.sin(idleTime * 3.2) * 0.03 + atkPulse * 0.12 - (moving ? Math.abs(Math.sin(bob)) * 0.04 : 0);
+      const breathY = 1 - Math.sin(idleTime * 3.2) * 0.03 + atkPulse * 0.08 + (moving ? Math.abs(Math.sin(bob)) * 0.06 : 0);
+
+      c.save();
+      c.translate(x + hurtShakeX + lungeX, y + lungeY);
+      c.scale(scale, scale);
+
+      // Падающая тень
+      c.fillStyle = 'rgba(15, 23, 42, 0.36)';
+      c.beginPath();
+      c.ellipse(0, 22, 20 * (moving ? 0.92 + Math.abs(Math.sin(bob)) * 0.12 : 1), 8, 0, 0, Math.PI * 2);
+      c.fill();
+
+      const face = Math.cos(angle) < 0 ? -1 : 1;
+      c.translate(0, by);
+      c.rotate(tilt);
+      c.scale(face * breathX, breathY);
+
+      const spr = HERO_SPRITES[heroId];
+      if (spr && spr.loaded && !spr.failed) {
+        const size = 68;
+        if (hurt > 0.1) c.globalAlpha = 0.72 + Math.sin(idleTime * 60) * 0.25;
+        c.drawImage(spr.img, -size / 2, -size / 2 - 6, size, size);
+        c.globalAlpha = 1;
+        // Красная вспышка при получении урона
+        if (hurt > 0.15) {
+          c.fillStyle = `rgba(239, 68, 68, ${hurt * 0.42})`;
+          c.beginPath();
+          c.arc(0, -4, 24, 0, Math.PI * 2);
+          c.fill();
+        }
+        // Мягкое кольцо импульса при атаке
+        if (atkPulse > 0.2) {
+          c.strokeStyle = (HEROES[heroId] && HEROES[heroId].color) || '#fde047';
+          c.globalAlpha = atkPulse * 0.7;
+          c.lineWidth = 3;
+          c.beginPath();
+          c.arc(0, -2, 22 + (1 - atk) * 14, 0, Math.PI * 2);
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.restore();
+        return;
+      }
+
+      if (heroId === 'mage') {
+        // Развевающийся плащ
+        const cloakWave = Math.sin(bob * 1.4) * 3;
+        c.fillStyle = '#9d174d';
+        c.strokeStyle = '#1e1b4b';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(-10, -4);
+        c.lineTo(-19 + cloakWave, 15);
+        c.lineTo(10, 14);
+        c.lineTo(10, -4);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Тело
+        const bodyGrad = c.createLinearGradient(-10, -6, 10, 14);
+        bodyGrad.addColorStop(0, '#f472b6');
+        bodyGrad.addColorStop(1, '#be185d');
+        c.fillStyle = bodyGrad;
+        c.beginPath();
+        c.roundRect(-10, -2, 20, 17, 7);
+        c.fill();
+        c.stroke();
+
+        // Посох
+        c.strokeStyle = '#78350f';
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(11, 13);
+        c.lineTo(17, -14);
+        c.stroke();
+        c.fillStyle = '#38bdf8';
+        c.beginPath();
+        c.arc(17, -16, 5.5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#e0f2fe';
+        c.beginPath();
+        c.arc(15.5, -17.5, 2, 0, Math.PI * 2);
+        c.fill();
+
+        // Голова и лицо
+        c.fillStyle = '#fde68a';
+        c.beginPath();
+        c.arc(0, -6, 10, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#0f172a';
+        c.beginPath();
+        c.arc(4, -6, 1.8, 0, Math.PI * 2);
+        c.arc(-1, -6, 1.8, 0, Math.PI * 2);
+        c.fill();
+
+        // Шляпа мага
+        c.fillStyle = '#db2777';
+        c.beginPath();
+        c.ellipse(0, -13, 18, 5, 0, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.beginPath();
+        c.moveTo(-10, -13);
+        c.quadraticCurveTo(-2, -31, -8, -32);
+        c.quadraticCurveTo(6, -24, 10, -13);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.strokeStyle = '#fde047';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(-9, -13);
+        c.lineTo(9, -13);
+        c.stroke();
+      } else if (heroId === 'ninja') {
+        // Развевающийся шарф
+        const scarf = Math.sin(bob * 1.8) * 5;
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-6, -3);
+        c.quadraticCurveTo(-18, -6 + scarf, -24, 4 - scarf * 0.5);
+        c.stroke();
+
+        // Катана
+        c.strokeStyle = '#e2e8f0';
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(10, 6);
+        c.lineTo(24, -10);
+        c.stroke();
+
+        // Тело
+        c.fillStyle = '#f8fafc';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.roundRect(-10, -2, 20, 17, 6);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#1e293b';
+        c.fillRect(-10, 7, 20, 4);
+
+        // Голова в маске
+        c.fillStyle = '#f8fafc';
+        c.beginPath();
+        c.arc(0, -6, 10.5, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#1e293b';
+        c.fillRect(-8, -9, 17, 6);
+        c.fillStyle = '#38bdf8';
+        c.fillRect(1, -8, 3, 3);
+        c.fillRect(-4, -8, 3, 3);
+        // Красная повязка
+        c.fillStyle = '#ef4444';
+        c.fillRect(-10, -13, 20, 3.5);
+      } else {
+        // Кибер-Рыцарь
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 2.6;
+        const armorGrad = c.createLinearGradient(-11, -6, 11, 16);
+        armorGrad.addColorStop(0, '#7dd3fc');
+        armorGrad.addColorStop(1, '#0369a1');
+        c.fillStyle = armorGrad;
+        c.beginPath();
+        c.roundRect(-11, -3, 22, 18, 7);
+        c.fill();
+        c.stroke();
+
+        // Энерго-щит
+        c.fillStyle = '#38bdf8';
+        c.beginPath();
+        c.roundRect(7, -2, 10, 15, 4);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#e0f2fe';
+        c.fillRect(10, 1, 4, 9);
+
+        // Шлем и светящийся визор
+        c.fillStyle = '#bae6fd';
+        c.beginPath();
+        c.roundRect(-10, -16, 20, 15, 6);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#0f172a';
+        c.fillRect(-6, -11, 14, 5);
+        c.fillStyle = '#22d3ee';
+        c.fillRect(-5, -10, 12, 3);
+      }
+      c.restore();
+    }
+
+    function drawEnemy25D(c, e) {
+      c.save();
+      c.translate(e.x, e.y);
+      c.fillStyle = 'rgba(15,23,42,0.34)';
+      c.beginPath();
+      c.ellipse(0, e.r, e.r * 0.85, e.r * 0.35, 0, 0, Math.PI * 2);
+      c.fill();
+
+      const flash = e.hitFlash > 0;
+      const sprList = e.type === 'boss' ? BOSS_SPRITES : MOB_SPRITES;
+      const spr = sprList[e.spriteIdx ?? 0];
+      if (spr && spr.loaded && !spr.failed) {
+        const isBoss = e.type === 'boss';
+        const size = isBoss ? 110 : 54;
+        const bob = Math.sin(e.wing * (isBoss ? 0.55 : 1.05)) * (isBoss ? 6 : 3.5);
+        const tilt = Math.sin(e.wing * 0.8) * (isBoss ? 0.06 : 0.1);
+        const face = Game.player.x < e.x ? -1 : 1;
+        const shakeX = flash ? Math.sin(e.wing * 35) * 4 : 0;
+        const scalePulse = 1 + Math.sin(e.wing * 0.9) * 0.035;
+
+        if (isBoss) {
+          c.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.arc(0, 0, 52 + Math.sin(e.wing * 0.4) * 5, 0, Math.PI * 2);
+          c.stroke();
+        }
+
+        c.translate(shakeX, bob);
+        c.rotate(tilt);
+        c.scale(face * scalePulse, 1 / scalePulse);
+        if (flash) c.globalAlpha = 0.72;
+        c.drawImage(spr.img, -size / 2, -size / 2 - (isBoss ? 10 : 4), size, size);
+        c.globalAlpha = 1;
+        if (flash) {
+          c.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          c.beginPath();
+          c.arc(0, -4, size * 0.34, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+        return;
+      }
+
+      if (e.type === 'bat') {
+        const wy = Math.sin(e.wing) * 10;
+        // Крылья
+        c.fillStyle = flash ? '#ffffff' : '#581c87';
+        c.strokeStyle = '#1e1b4b';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(-6, 0);
+        c.quadraticCurveTo(-22, -16 + wy, -28, 2 + wy * 0.5);
+        c.lineTo(-10, 8);
+        c.closePath();
+        c.fill(); c.stroke();
+        c.beginPath();
+        c.moveTo(6, 0);
+        c.quadraticCurveTo(22, -16 + wy, 28, 2 + wy * 0.5);
+        c.lineTo(10, 8);
+        c.closePath();
+        c.fill(); c.stroke();
+
+        // Тело мыши
+        c.fillStyle = flash ? '#ffffff' : '#7e22ce';
+        c.beginPath();
+        c.arc(0, 0, 12, 0, Math.PI * 2);
+        c.fill(); c.stroke();
+        // Глаза
+        c.fillStyle = '#fde047';
+        c.beginPath();
+        c.arc(-4, -2, 2.6, 0, Math.PI * 2);
+        c.arc(4, -2, 2.6, 0, Math.PI * 2);
+        c.fill();
+      } else if (e.type === 'imp') {
+        const bob = Math.sin(e.wing * 0.7) * 2;
+        c.translate(0, bob);
+        // Рога
+        c.fillStyle = flash ? '#fff' : '#7c2d12';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(-10, -10); c.lineTo(-15, -22); c.lineTo(-3, -14); c.closePath(); c.fill(); c.stroke();
+        c.beginPath();
+        c.moveTo(10, -10); c.lineTo(15, -22); c.lineTo(3, -14); c.closePath(); c.fill(); c.stroke();
+        // Тело демона
+        const dg = c.createLinearGradient(0, -14, 0, 15);
+        dg.addColorStop(0, flash ? '#fff' : '#fb923c');
+        dg.addColorStop(1, flash ? '#fff' : '#c2410c');
+        c.fillStyle = dg;
+        c.beginPath();
+        c.roundRect(-13, -13, 26, 26, 9);
+        c.fill(); c.stroke();
+        // Злые глаза и клыки
+        c.fillStyle = '#fef08a';
+        c.fillRect(-7, -5, 5, 4);
+        c.fillRect(2, -5, 5, 4);
+        c.fillStyle = '#fff';
+        c.beginPath();
+        c.moveTo(-5, 5); c.lineTo(-3, 9); c.lineTo(-1, 5);
+        c.moveTo(1, 5); c.lineTo(3, 9); c.lineTo(5, 5);
+        c.fill();
+      } else {
+        // Босс-Дракон 2.5D
+        const wy = Math.sin(e.wing * 0.5) * 14;
+        // Огненная аура угрозы
+        c.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+        c.lineWidth = 4;
+        c.beginPath();
+        c.arc(0, 0, 48 + Math.sin(e.wing * 0.4) * 5, 0, Math.PI * 2);
+        c.stroke();
+        // Большие крылья
+        c.fillStyle = flash ? '#fff' : '#991b1b';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-18, -6); c.lineTo(-64, -32 + wy); c.lineTo(-50, 16 + wy * 0.5); c.lineTo(-18, 12); c.closePath();
+        c.fill(); c.stroke();
+        c.beginPath();
+        c.moveTo(18, -6); c.lineTo(64, -32 + wy); c.lineTo(50, 16 + wy * 0.5); c.lineTo(18, 12); c.closePath();
+        c.fill(); c.stroke();
+        // Тело дракона
+        const bg = c.createRadialGradient(-8, -10, 6, 0, 0, 36);
+        bg.addColorStop(0, flash ? '#fff' : '#f97316');
+        bg.addColorStop(1, flash ? '#fff' : '#991b1b');
+        c.fillStyle = bg;
+        c.beginPath();
+        c.arc(0, 0, 34, 0, Math.PI * 2);
+        c.fill(); c.stroke();
+        // Рога и глаза
+        c.fillStyle = '#fde047';
+        c.beginPath(); c.moveTo(-16, -24); c.lineTo(-28, -46); c.lineTo(-6, -30); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(16, -24); c.lineTo(28, -46); c.lineTo(6, -30); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#fef08a';
+        c.beginPath(); c.arc(-11, -8, 6, 0, Math.PI * 2); c.arc(11, -8, 6, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#450a0a';
+        c.beginPath(); c.arc(-11, -8, 2.5, 0, Math.PI * 2); c.arc(11, -8, 2.5, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+
+    function renderGame() {
+      const w = canvas.width, h = canvas.height;
+      const p = Game.player;
+      ctx.save();
+      ctx.fillStyle = '#3c8c4a';
+      ctx.fillRect(0, 0, w, h);
+
+      const ox = w / 2 - p.x, oy = h / 2 - p.y;
+      ctx.translate(ox, oy);
+
+      // Оригинальные текстуры биомов (поле 1..5.jpg) с бесшовным замощением
+      const biome = BIOMES[activeBiomeIdx] || BIOMES[0];
+      const tex = BIOME_TEXTURES[activeBiomeIdx];
+      const wind = performance.now() * 0.002;
+      if (tex && tex.loaded && !tex.failed) {
+        const tileSize = 512;
+        const tx0 = Math.floor((p.x - w / 2) / tileSize) * tileSize;
+        const ty0 = Math.floor((p.y - h / 2) / tileSize) * tileSize;
+        for (let tx = tx0; tx < p.x + w / 2 + tileSize; tx += tileSize) {
+          for (let ty = ty0; ty < p.y + h / 2 + tileSize; ty += tileSize) {
+            ctx.drawImage(tex.img, tx, ty, tileSize, tileSize);
+          }
+        }
+      } else {
+        // Запасной процедурный фон, если JPG ещё не загружен рядом с index.html
+        const step = 110;
+        const sx = Math.floor((p.x - w / 2) / step) * step;
+        const sy = Math.floor((p.y - h / 2) / step) * step;
+        for (let x = sx; x < p.x + w / 2 + step; x += step) {
+          for (let y = sy; y < p.y + h / 2 + step; y += step) {
+            const ix = Math.floor(x / step), iy = Math.floor(y / step);
+            ctx.fillStyle = ((ix + iy) & 1) === 0 ? biome.fallbackA : biome.fallbackB;
+            ctx.fillRect(x, y, step, step);
+          }
+        }
+      }
+
+      // Аура света
+      if (p.skills.aura > 0) {
+        const rad = 85 + p.skills.aura * 16;
+        const grad = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, rad);
+        grad.addColorStop(0, 'rgba(253,224,71,0.06)');
+        grad.addColorStop(0.8, 'rgba(250,204,21,0.34)');
+        grad.addColorStop(1, 'rgba(250,204,21,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad - 4, wind * 0.6, wind * 0.6 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Кристаллы опыта 2.5D
+      for (const g of Game.gems) {
+        const py = Math.sin(wind * 2 + g.x) * 2.5;
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); ctx.ellipse(g.x, g.y + 8, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#06b6d4'; ctx.strokeStyle = '#cffafe'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(g.x, g.y - 8 + py); ctx.lineTo(g.x + 6, g.y + py); ctx.lineTo(g.x, g.y + 7 + py); ctx.lineTo(g.x - 6, g.y + py); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      // Монеты 2.5D
+      for (const c of Game.coins) {
+        const py = Math.sin(wind * 2.4 + c.y) * 2;
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(c.x, c.y + py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath(); ctx.arc(c.x - 2, c.y - 2 + py, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      // Сундуки босса 2.5D
+      for (const ch of Game.chests) {
+        ctx.fillStyle = 'rgba(250,204,21,0.28)';
+        ctx.beginPath(); ctx.arc(ch.x, ch.y, 28 + Math.sin(wind * 3) * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b45309'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(ch.x - 18, ch.y - 12, 36, 26, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(ch.x - 18, ch.y - 2, 36, 6);
+        ctx.fillRect(ch.x - 4, ch.y - 6, 8, 12);
+      }
+
+      // Герой 2.5D
+      drawHero25D(ctx, p.x, p.y, Save.hero, p.angle, p.bob, 1, p);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(p.x - 22, p.y + 26, 44, 7);
+      ctx.fillStyle = '#4ade80'; ctx.fillRect(p.x - 21, p.y + 27, 42 * Math.max(0, p.hp / p.maxHp), 5);
+
+      // Враги 2.5D
+      for (const e of Game.enemies) {
+        drawEnemy25D(ctx, e);
+      }
+
+      // Аура света (вращающийся рунический круг)
+      if (p.skills.aura > 0) {
+        const rad = 85 + p.skills.aura * 16;
+        const grad = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, rad);
+        grad.addColorStop(0, 'rgba(253,224,71,0.05)');
+        grad.addColorStop(0.75, 'rgba(250,204,21,0.28)');
+        grad.addColorStop(1, 'rgba(250,204,21,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(wind * 0.7);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, rad - 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath(); ctx.arc(Math.cos(a) * (rad - 4), Math.sin(a) * (rad - 4), 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      // Пули (огненные шары и золотые стрелы со шлейфом)
+      for (const b of Game.bullets) {
+        const ang = Math.atan2(b.vy, b.vx);
+        if (b.kind === 'arrow') {
+          ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(ang);
+          ctx.strokeStyle = 'rgba(253,224,71,0.45)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(0, 0); ctx.stroke();
+          ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(4, 0); ctx.stroke();
+          ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-4, -6); ctx.lineTo(-1, 0); ctx.lineTo(-4, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, -4); ctx.lineTo(-17, 0); ctx.lineTo(-20, 4); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(ang);
+          const fWave = Math.sin(wind * 18 + b.x) * 2;
+          ctx.fillStyle = 'rgba(249,115,22,0.32)';
+          ctx.beginPath(); ctx.ellipse(-12, 0, 16, 8 + fWave * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath(); ctx.arc(1, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(3, 0, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+      // Бумеранги 2.5D (трёхлучевой светящийся сюрикен)
+      for (const bm of Game.boomerangs) {
+        ctx.save(); ctx.translate(bm.x, bm.y); ctx.rotate(bm.rot);
+        ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          ctx.rotate((Math.PI * 2) / 3);
+          ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -8, 18, 0); ctx.quadraticCurveTo(8, 6, 0, 0); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // Торнадо 2.5D (объёмный многослойный вихрь)
+      for (const tn of Game.tornadoes) {
+        for (let i = 0; i < 4; i++) {
+          const r = 12 + i * 9;
+          ctx.strokeStyle = `rgba(165, 243, 252, ${0.9 - i * 0.18})`;
+          ctx.lineWidth = 5 - i * 0.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.ellipse(tn.x, tn.y + 8 - i * 7, r, r * 0.48, 0, wind * (7 - i), wind * (7 - i) + Math.PI * 1.45);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(224,242,254,0.85)';
+        const px = tn.x + Math.cos(wind * 9) * 24;
+        const py = tn.y - 6 + Math.sin(wind * 9) * 10;
+        ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      // Цифры урона
+      ctx.font = '900 15px Nunito';
+      ctx.textAlign = 'center';
+      for (const f of Game.floats) {
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+        ctx.strokeText(f.txt, f.x, f.y);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.txt, f.x, f.y);
+      }
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (Game.running) { update(dt); renderGame(); }
+      else { renderMenuBg(dt); }
+      requestAnimationFrame(loop);
+    }
+
+    applyLanguage();
+    updateMenuUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
